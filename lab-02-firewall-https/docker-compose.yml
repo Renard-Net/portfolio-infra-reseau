@@ -1,0 +1,76 @@
+services:
+  firewall:
+    image: alpine
+    container_name: firewall
+    cap_add:
+      - NET_ADMIN
+    sysctls:
+      - net.ipv4.ip_forward=1
+    command: tail -f /dev/null
+    networks:
+      ext_net:
+        ipv4_address: 200.1.0.254
+      dmz_net:
+        ipv4_address: 172.20.0.254
+      lan_net:
+        ipv4_address: 172.21.0.254
+
+  reverse-proxy-lab2:
+    image: alpine
+    container_name: reverse-proxy-lab2
+    cap_add:
+      - NET_ADMIN
+    volumes:
+      - ./proxy-conf/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./certs:/etc/nginx/certs:ro
+    depends_on:
+      - firewall
+
+    command: tail -f /dev/null
+    networks:
+      dmz_net:
+        ipv4_address: 172.20.0.10
+
+  web-backend-lab2:
+    image: nginx:alpine
+    container_name: web-backend-lab2
+    cap_add:
+      - NET_ADMIN
+    volumes:
+      - ./site-interne:/usr/share/nginx/html:ro
+
+    depends_on:
+      - firewall
+    networks:
+      lan_net:
+        ipv4_address: 172.21.0.10
+
+  poste-client-lab2:
+    image: alpine
+    container_name: poste-client-lab2
+    cap_add:
+      - NET_ADMIN
+    depends_on:
+      - firewall
+    command: tail -f /dev/null
+
+    networks:
+      ext_net:
+        ipv4_address: 200.1.0.50
+
+networks:
+  ext_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 200.1.0.0/24
+  dmz_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/24
+  lan_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.21.0.0/24
